@@ -7,6 +7,12 @@
 //   ③ revoked.json 序列号黑名单（方案B 兜底）：激活拒绝 + 已激活 VIP 命中黑名单即失效，
 //      黑名单文件经 update-check 热更新通道随 creatives.json 一起下发即可远程拉黑盗版码；
 //   ④ GET /promo/device-info：本机信息卡数据（设备码/主机名/局域网IP/版本），供用户购买时回传卖家。
+//   ⑤ v3.1 存储可选：adapter.db 缺失（如企业版包暂未落 SQLite）时全路由优雅降级——settings 读空、
+//      埋点过白名单但不落库、redeem 明确拒绝，路由注册与查询照常不抛异常；
+//   ⑥ v3.1 vipOverride 预留：opts.vipOverride 传 () => ({ isVip, expireAt?, revoked? }) 时 VIP 态改由
+//      调用方判定（企业版若重启用授权门禁，可把「授权有效」映射为去广告态），缺省不传=行为与 v3 逐字一致。
+//   ⑦ v3.1 吸收发布仓工作树 fileStamp 修复（随下版发布）：mtimeMs→mtimeNs+size 文件指纹，
+//      杜绝同一毫秒内连写两次 creatives/revoked 命中旧缓存（换素材/拉黑不生效）。
 // 红线不变：零外部请求、零业务数据出机；素材只认包内 creatives.json 白名单，接口不接受任何运行时外部内容输入。
 // 接线（index.js）：registerPromoRoutes(routes, adapter, prefix, { hostLanIp, version, moduleKey })——
 //   hostLanIp 传 index.js 现成的权威现扫函数（勿用启动缓存值，IP 会漂移）；version 传 readPkgVersion()；
@@ -93,14 +99,24 @@ function revokedSet() {
 }
 
 export function registerPromoRoutes(routes, adapter, prefix, opts = {}) {
+  // v3.1 存储可选：企业版包 server/ 下暂只有 license/m10-api/m10-node，adapter.db 可能缺席；
+  // 缺席时本机持久化点全部降级（读空/写跳过），绝不抛异常断服。兑换依赖本机存储，缺席时明确拒绝。
+  const hasStore = !!(adapter && adapter.db && typeof adapter.db.prepare === 'function')
   const settingGet = (k) => {
+    if (!hasStore) return null
     const row = adapter.db.prepare('select value from app_setting where key = ?').get(k)
     return row && row.value != null ? JSON.parse(row.value) : null
   }
   const settingSet = (k, v) => {
+    if (!hasStore) return
     adapter.db.prepare('insert into app_setting(key, value) values (?, ?) on conflict(key) do update set value = excluded.value').run(k, JSON.stringify(v))
   }
   const vipStatus = () => {
+    // v3.1 vipOverride：调用方注入 VIP 判定时优先（返回 {isVip, expireAt?, revoked?}），缺省走本机存储口径
+    if (typeof opts.vipOverride === 'function') {
+      const v = opts.vipOverride() || {}
+      return { isVip: v.isVip === true, expireAt: Number(v.expireAt) || 0, revoked: v.revoked === true }
+    }
     const exp = settingGet('promo.vip_expire_at')
     const serial = String(settingGet('promo.vip_serial') || '')
     // 黑名单命中即吊销：已激活的盗版码在下次热更新下发后自动掉回免费版
@@ -111,7 +127,7 @@ export function registerPromoRoutes(routes, adapter, prefix, opts = {}) {
   const assetName = (c) => String(c.image || '').split('/').pop() || ''
   const assetExists = (c) => !c.image || (/^[A-Za-z0-9._-]+$/.test(assetName(c)) && existsSync(join(HERE, 'assets', assetName(c))))
   const SLOT_LIMIT7 = { promo_sidebar_footer: 3, promo_list_footer: 2, promo_dashboard_aside: 3 } // 频控：近 7 天 impress 上限
-  const impressCount7d = (creativeId) => adapter.db
+  const impressCount7d = (creativeId) => !hasStore ? 0 : adapter.db
     .prepare("select count(*) c from promo_events where creative_id = ? and event = 'impress' and ts >= ?")
     .get(creativeId, new Date(Date.now() - 7 * 864e5).toISOString()).c
 
@@ -158,6 +174,7 @@ export function registerPromoRoutes(routes, adapter, prefix, opts = {}) {
       const cfg = loadCfg()
       const c = (cfg.creatives || []).find((x) => x.creative_id === creative_id && x.slot === slot)
       if (!c) { sendJson(res, 200, { ok: false, message: '素材不在白名单' }); return }
+      if (!hasStore) { sendJson(res, 200, { ok: true }); return } // v3.1 无存储实例：白名单校验照做，埋点不落库
       adapter.db.prepare('insert into promo_events(slot, creative_id, event, mode, ts) values (?,?,?,?,?)')
         .run(String(slot), String(creative_id), event, ['once', 'vip'].includes(mode) ? mode : '', new Date().toISOString())
       sendJson(res, 200, { ok: true })
@@ -168,6 +185,7 @@ export function registerPromoRoutes(routes, adapter, prefix, opts = {}) {
   routes[`${prefix}/promo/vip/redeem`] = (req, res) => {
     if (req.method !== 'POST') { res.writeHead(405, { allow: 'POST' }); res.end(); return }
     readBody(req, res, 4096, (body) => {
+      if (!hasStore) { sendJson(res, 200, { ok: false, message: '本实例未启用兑换码存储，兑换不可用' }); return }
       const cfg = loadCfg()
       if (!cfg.vipPubKey) { sendJson(res, 200, { ok: false, message: '服务端未配置验签公钥' }); return }
       const r = redeemVerify(cfg.vipPubKey.replace(/\\n/g, '\n'), String((body && body.code) || ''))

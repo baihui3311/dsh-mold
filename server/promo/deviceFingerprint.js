@@ -12,6 +12,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { hostname, networkInterfaces, platform } from 'node:os'
 
+// ---- fp-core begin —— 指纹算法核心块：唯一真源=本文件；企业版 server/license 副本由 scripts/promoFpSync.mjs 按此块同步校验（勿手改副本侧核心，改算法只改这里） ----
 const B32ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
 const CACHE_TTL = 60_000 // 60s 进程内缓存：因子不随网络漂移，仅防高频重复 spawn
 let _cache = { at: 0, deviceCode: '', factors: [] }
@@ -78,6 +79,8 @@ export function deviceFingerprint(force = false) {
 }
 
 export function deviceCode() { return deviceFingerprint().deviceCode }
+
+// ---- fp-core end ----
 
 /** 本机信息卡数据（/promo/device-info 消费）：设备码 + 主机名 + 版本，lanIp 由调用方注入现扫值。 */
 export function deviceInfo({ lanIp = '', version = '' } = {}) {

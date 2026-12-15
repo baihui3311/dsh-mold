@@ -2,6 +2,13 @@
 
 版本权威 = git tag + 本文件 + package.json 三者同步；更早版本见 git tag（v0.2.0 ~ v0.2.12）。
 
+## v0.2.21（2026-12-15）
+
+### 优化
+- **promo v3.1 三件套同步入库**：存储可选降级（adapter.db 缺失时 settings 读空、埋点过白名单不落库、redeem 明确拒绝，全路由优雅降级不抛异常断服）、vipOverride 预留（调用方注入 VIP 判定优先生效，缺省行为与 v3 逐字一致）、fp-core 指纹算法核心块边界标注（唯一真源=deviceFingerprint.js 本文件，副本侧由 promoFpSync.mjs 按块同步校验）。
+- **revoked 黑名单更新**：updatedAt=2026-12-11T03:06:09.506Z，新增吊销序列号 3 枚。
+- client.js 同步最新构建。
+
 ## v0.2.20（2026-11-30）
 
 ### 优化
