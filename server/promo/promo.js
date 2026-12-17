@@ -1,28 +1,11 @@
-// server/promo/promo.js —— 推广位本地路由 v3（一机一码 + 模块隔离 + 序列号黑名单 + 本机信息卡）
-// 基线：推广位方案 §5.2 定稿版；本版增量（0.去除广告 方案A+B 落地）：
-//   ① 兑换码 payload v3：`<12hex序列>.<批次>.<天数>[.<8位设备码>[.<模块码>]]`，
-//      设备码缺省=v1 通配码；模块码缺省=v2 全模块通用码；带模块码=只激活该模块（模具的码激活不了设备），
-//      存量 v1/v2 码不失效（向后兼容是硬约束）；
-//   ② 激活时校验设备码 == 本机指纹（deviceFingerprint.js 现算），不符拒绝 → 杜绝一码多机复用；
-//   ③ revoked.json 序列号黑名单（方案B 兜底）：激活拒绝 + 已激活 VIP 命中黑名单即失效，
-//      黑名单文件经 update-check 热更新通道随 creatives.json 一起下发即可远程拉黑盗版码；
-//   ④ GET /promo/device-info：本机信息卡数据（设备码/主机名/局域网IP/版本），供用户购买时回传卖家。
-//   ⑤ v3.1 存储可选：adapter.db 缺失（如企业版包暂未落 SQLite）时全路由优雅降级——settings 读空、
-//      埋点过白名单但不落库、redeem 明确拒绝，路由注册与查询照常不抛异常；
-//   ⑥ v3.1 vipOverride 预留：opts.vipOverride 传 () => ({ isVip, expireAt?, revoked? }) 时 VIP 态改由
-//      调用方判定（企业版若重启用授权门禁，可把「授权有效」映射为去广告态），缺省不传=行为与 v3 逐字一致。
-//   ⑦ v3.1 吸收发布仓工作树 fileStamp 修复（随下版发布）：mtimeMs→mtimeNs+size 文件指纹，
-//      杜绝同一毫秒内连写两次 creatives/revoked 命中旧缓存（换素材/拉黑不生效）。
-// 红线不变：零外部请求、零业务数据出机；素材只认包内 creatives.json 白名单，接口不接受任何运行时外部内容输入。
-// 接线（index.js）：registerPromoRoutes(routes, adapter, prefix, { hostLanIp, version, moduleKey })——
-//   hostLanIp 传 index.js 现成的权威现扫函数（勿用启动缓存值，IP 会漂移）；version 传 readPkgVersion()；
-//   moduleKey 传本模块短码（mold/device/andon…，缺省 ''=只认模块码为空的码——不配置模块隔离的实例行为与 v2 完全一致）。
+// server/promo/promo.js —— 推广位本地路由（设计稿-个人版推广位方案 §5.2 定稿）
+// 红线：零外部请求、零业务数据出机；素材只认包内 creatives.json 白名单，接口不接受任何运行时外部内容输入。
+// 由 createRoutes 尾部调用 registerPromoRoutes(routes, adapter, prefix)，路由键 promo/* 不与 strFunc 值域冲突。
 import { readFileSync, existsSync, statSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { verify as cryptoVerify, createPublicKey } from 'node:crypto'
 import { mimeOf } from '../sqlite/adapter.js'
-import { deviceCode, deviceInfo } from './deviceFingerprint.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const JSON_HEADERS_OK = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
@@ -48,7 +31,7 @@ function b32decode(str) {
 }
 function redeemVerify(pubPem, code) {
   const all = String(code).replace(/[^A-Za-z2-7]/g, '').toUpperCase()
-  if (all.length <= SIG_B32_LEN + 8) return { ok: false, reason: '兑换码不完整：仅收到 ' + all.length + ' 字符（整枚应 ≥' + (SIG_B32_LEN + 9) + ' 字符），请整枚复制后重试' }
+  if (all.length <= SIG_B32_LEN + 8) return { ok: false, reason: '兑换码格式不正确' }
   const pB32 = all.slice(0, all.length - SIG_B32_LEN)
   const sB32 = all.slice(all.length - SIG_B32_LEN)
   const sig = b32decode(sB32)
@@ -58,76 +41,40 @@ function redeemVerify(pubPem, code) {
   if (!cryptoVerify(null, Buffer.from(pB32, 'utf8'), pub, sig)) return { ok: false, reason: '兑换码无效（伪造或抄误）' }
   const payload = b32decode(pB32)
   if (!payload) return { ok: false, reason: '兑换码格式不正确' }
-  // v3：末两段可选 .<8位base32设备码>[.<模块码>]；模块码缺省=全模块通用；都缺省=v1 通配码（存量码不失效）
-  const m = payload.toString('utf8').match(/^([0-9a-f]{12})\.([a-z0-9]+)\.(\d{1,4})(?:\.([A-Z2-7]{8})(?:\.([a-z][a-z0-9]{0,11}))?)?$/)
+  const m = payload.toString('utf8').match(/^([0-9a-f]{12})\.([a-z0-9]+)\.(\d{1,4})$/)
   if (!m || Number(m[3]) < 1) return { ok: false, reason: '兑换码格式不正确' }
-  return { ok: true, serial: m[1], batch: m[2], days: Number(m[3]), dev: m[4] || '', mod: m[5] || '' }
+  return { ok: true, serial: m[1], batch: m[2], days: Number(m[3]) }
 }
 
-// 文件指纹：mtimeNs(100ns 精度)+size。热更新通道是「整文件覆盖」，用 mtimeMs 时同一毫秒内
-// 连写两次会命中旧缓存（换素材/撤开关不生效），故升到 ns 级并带上字节数兜底。
-function fileStamp(p) {
-  try { const st = statSync(p, { bigint: true }); return `${st.mtimeNs}:${st.size}` } catch { return '' }
-}
-
-// creatives.json 进程内缓存（fileStamp 失效，配合热更新通道换素材）
+// creatives.json 进程内缓存（mtimeMs 失效，配合热更新通道换素材）
 let _cfgCache = null
 function loadCfg() {
   const p = join(HERE, 'creatives.json')
   if (!existsSync(p)) return { globalEnabled: false, creatives: [] }
-  const stamp = fileStamp(p)
-  if (_cfgCache && _cfgCache.stamp === stamp) return _cfgCache.cfg
+  const mt = statSync(p).mtimeMs
+  if (_cfgCache && _cfgCache.mt === mt) return _cfgCache.cfg
   const cfg = JSON.parse(readFileSync(p, 'utf8'))
-  _cfgCache = { stamp, cfg }
+  _cfgCache = { mt, cfg }
   return cfg
 }
 
-// revoked.json 黑名单缓存（同 fileStamp 失效策略；文件缺失=空集，绝不影响正常激活）
-let _revokedCache = null
-function revokedSet() {
-  const p = join(HERE, 'revoked.json')
-  if (!existsSync(p)) return new Set()
-  const stamp = fileStamp(p)
-  if (_revokedCache && _revokedCache.stamp === stamp) return _revokedCache.set
-  let set = new Set()
-  try {
-    const j = JSON.parse(readFileSync(p, 'utf8'))
-    set = new Set((j.serials || []).map((s) => String(s).toLowerCase()))
-  } catch { set = new Set() }
-  _revokedCache = { stamp, set }
-  return set
-}
-
-export function registerPromoRoutes(routes, adapter, prefix, opts = {}) {
-  // v3.1 存储可选：企业版包 server/ 下暂只有 license/m10-api/m10-node，adapter.db 可能缺席；
-  // 缺席时本机持久化点全部降级（读空/写跳过），绝不抛异常断服。兑换依赖本机存储，缺席时明确拒绝。
-  const hasStore = !!(adapter && adapter.db && typeof adapter.db.prepare === 'function')
+export function registerPromoRoutes(routes, adapter, prefix) {
   const settingGet = (k) => {
-    if (!hasStore) return null
     const row = adapter.db.prepare('select value from app_setting where key = ?').get(k)
     return row && row.value != null ? JSON.parse(row.value) : null
   }
   const settingSet = (k, v) => {
-    if (!hasStore) return
     adapter.db.prepare('insert into app_setting(key, value) values (?, ?) on conflict(key) do update set value = excluded.value').run(k, JSON.stringify(v))
   }
   const vipStatus = () => {
-    // v3.1 vipOverride：调用方注入 VIP 判定时优先（返回 {isVip, expireAt?, revoked?}），缺省走本机存储口径
-    if (typeof opts.vipOverride === 'function') {
-      const v = opts.vipOverride() || {}
-      return { isVip: v.isVip === true, expireAt: Number(v.expireAt) || 0, revoked: v.revoked === true }
-    }
     const exp = settingGet('promo.vip_expire_at')
-    const serial = String(settingGet('promo.vip_serial') || '')
-    // 黑名单命中即吊销：已激活的盗版码在下次热更新下发后自动掉回免费版
-    const revoked = !!serial && revokedSet().has(serial)
-    return { isVip: typeof exp === 'number' && exp > Date.now() && !revoked, expireAt: typeof exp === 'number' ? exp : 0, revoked }
+    return { isVip: typeof exp === 'number' && exp > Date.now(), expireAt: typeof exp === 'number' ? exp : 0 }
   }
   const globallyDisabled = () => settingGet('promo.disabled') === true
   const assetName = (c) => String(c.image || '').split('/').pop() || ''
   const assetExists = (c) => !c.image || (/^[A-Za-z0-9._-]+$/.test(assetName(c)) && existsSync(join(HERE, 'assets', assetName(c))))
   const SLOT_LIMIT7 = { promo_sidebar_footer: 3, promo_list_footer: 2, promo_dashboard_aside: 3 } // 频控：近 7 天 impress 上限
-  const impressCount7d = (creativeId) => !hasStore ? 0 : adapter.db
+  const impressCount7d = (creativeId) => adapter.db
     .prepare("select count(*) c from promo_events where creative_id = ? and event = 'impress' and ts >= ?")
     .get(creativeId, new Date(Date.now() - 7 * 864e5).toISOString()).c
 
@@ -174,33 +121,20 @@ export function registerPromoRoutes(routes, adapter, prefix, opts = {}) {
       const cfg = loadCfg()
       const c = (cfg.creatives || []).find((x) => x.creative_id === creative_id && x.slot === slot)
       if (!c) { sendJson(res, 200, { ok: false, message: '素材不在白名单' }); return }
-      if (!hasStore) { sendJson(res, 200, { ok: true }); return } // v3.1 无存储实例：白名单校验照做，埋点不落库
       adapter.db.prepare('insert into promo_events(slot, creative_id, event, mode, ts) values (?,?,?,?,?)')
         .run(String(slot), String(creative_id), event, ['once', 'vip'].includes(mode) ? mode : '', new Date().toISOString())
       sendJson(res, 200, { ok: true })
     })
   }
 
-  // ---------- POST /promo/vip/redeem：验签 → 黑名单 → 设备绑定 → 写 vip_expire_at/vip_serial ----------
+  // ---------- POST /promo/vip/redeem：Ed25519 验签 → 写 vip_expire_at（同码本机仅顺延一次） ----------
   routes[`${prefix}/promo/vip/redeem`] = (req, res) => {
     if (req.method !== 'POST') { res.writeHead(405, { allow: 'POST' }); res.end(); return }
     readBody(req, res, 4096, (body) => {
-      if (!hasStore) { sendJson(res, 200, { ok: false, message: '本实例未启用兑换码存储，兑换不可用' }); return }
       const cfg = loadCfg()
       if (!cfg.vipPubKey) { sendJson(res, 200, { ok: false, message: '服务端未配置验签公钥' }); return }
       const r = redeemVerify(cfg.vipPubKey.replace(/\\n/g, '\n'), String((body && body.code) || ''))
       if (!r.ok) { sendJson(res, 200, { ok: false, message: r.reason }); return }
-      if (revokedSet().has(r.serial)) { sendJson(res, 200, { ok: false, message: '该兑换码已被停用，请联系卖家核实购买渠道' }); return }
-      // 模块隔离闸门：码带模块段时必须与本实例 moduleKey 一致；空段=v2 全模块通用码，放行
-      const moduleKey = String(opts.moduleKey || '')
-      if (r.mod && r.mod !== moduleKey) {
-        sendJson(res, 200, { ok: false, message: `该兑换码是为「${r.mod}」模块签发的，不能用于本模块，请联系卖家按本模块重新签发` })
-        return
-      }
-      if (r.dev && r.dev !== deviceCode()) {
-        sendJson(res, 200, { ok: false, message: `该兑换码已绑定其他设备（设备码 ${r.dev}），请在原机器兑换或联系卖家换绑`, boundTo: r.dev })
-        return
-      }
       const usedKey = `promo.redeemed:${r.serial}`
       if (settingGet(usedKey) != null) { sendJson(res, 200, { ok: false, message: '该兑换码已在本机使用过' }); return }
       const { expireAt } = vipStatus()
@@ -208,10 +142,9 @@ export function registerPromoRoutes(routes, adapter, prefix, opts = {}) {
       const next = base + r.days * 864e5
       settingSet('promo.vip_expire_at', next)
       settingSet(usedKey, r.days)
-      settingSet('promo.vip_serial', r.serial) // 黑名单远程吊销锚点
       adapter.db.prepare('insert into promo_events(slot, creative_id, event, mode, ts) values (?,?,?,?,?)')
         .run('vip_yearly', `redeem:${r.batch}`, 'vip_pay', 'vip', new Date().toISOString())
-      sendJson(res, 200, { ok: true, expireAt: next, addedDays: r.days, bound: !!r.dev, module: r.mod || moduleKey, message: '激活成功，推广位已全部下线' })
+      sendJson(res, 200, { ok: true, expireAt: next, addedDays: r.days, message: '激活成功，推广位已全部下线' })
     })
   }
 
@@ -221,15 +154,6 @@ export function registerPromoRoutes(routes, adapter, prefix, opts = {}) {
     const cfg = loadCfg()
     const v = vipStatus()
     sendJson(res, 200, { ok: true, ...v, globalEnabled: cfg.globalEnabled === true && !globallyDisabled() })
-  }
-
-  // ---------- GET /promo/device-info：本机信息卡（购买时回传卖家的设备码/主机名/局域网IP/版本） ----------
-  // 字段均为本机非机密信息（/version 已公开 hostLanIp），不含任何业务数据；lanIp 用注入的现扫权威值。
-  routes[`${prefix}/promo/device-info`] = (req, res) => {
-    if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { allow: 'GET, HEAD' }); res.end(); return }
-    const lanIp = typeof opts.hostLanIp === 'function' ? String(opts.hostLanIp() || '') : ''
-    const info = deviceInfo({ lanIp, version: String(opts.version || '') })
-    sendJson(res, 200, { ok: true, ...info })
   }
 }
 

@@ -1,6 +1,6 @@
 # AI模具管理（DeepSeek Harness 插件）
 
-[![Version](https://img.shields.io/badge/version-v0.2.23-blue)](https://github.com/baihui3311/dsh-mold/tree/v0.2.23)
+[![Version](https://img.shields.io/badge/version-v0.2.23-blue)](https://github.com/zjj869849885/dsh-mold/tree/v0.2.23)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D22.13-339933)](https://nodejs.org/)
 
 > 面向个人与小型团队的本地模具管理工具。数据存储在本机 SQLite，无需 SQL Server、无需外部网关，断网也能使用。
@@ -14,7 +14,7 @@
 在 Harness「插件」→「添加插件」中填写：
 
 ```text
-https://github.com/baihui3311/dsh-mold.git#v0.2.23
+https://github.com/zjj869849885/dsh-mold.git#v0.2.23
 ```
 
 > 这是当前 GitHub 版本的固定安装地址。更多安装方式见[下文](#安装方式怎么选)。
@@ -46,13 +46,6 @@ https://github.com/baihui3311/dsh-mold.git#v0.2.23
 | 业务处理 | 8 | 申领、出库、领用、归还、报废、使用汇报、盘点、状态变更 |
 | 报表分析 | 14 | 点检、保养、维修、领用归还、寿命、故障、报废预测、模具履历等 |
 | AI 助手 | — | 数据分析悬浮球、本地规则问答、可选本地模型 |
-
-## 免费版推广位与 VIP（一机一码）
-
-- 个人免费版在界面底部显示一条可关闭的升级提示条：`✕` 里只有「仅本次关闭」与「开通 VIP 关闭」两档，刷新后恢复（无永久关闭）。
-- 购买 VIP 后凭兑换码激活，推广位全线下线并显示会员到期日；验签、设备校验、拉黑判定全部在本机完成，不联网、不上传任何数据。
-- **兑换码与本机绑定**：设置页「本机信息」卡可直接复制设备码、主机名、局域网 IP、插件版本，购买时发给卖家即可拿到匹配本机的码。重装系统或更换硬件会改变设备码，需联系卖家换绑。
-- 若提示「已绑定其他设备」「已被停用」或「不完整」：前两种请联系卖家，最后一种请整枚复制兑换码（不要只复制到换行处）。
 
 ## 运行前提
 
@@ -98,13 +91,13 @@ dsh plugin --profile web add dsh-plugin-m10-mold-personal
 1. 打开 Harness →「插件」→「添加插件」，安装源填：
 
    ```
-   https://github.com/baihui3311/dsh-mold.git
+   https://github.com/zjj869849885/dsh-mold.git
    ```
 
-   等价写法：`github:baihui3311/dsh-mold`。要锁版本就在末尾加 `#` 和 tag / 分支 / commit：
+   等价写法：`github:zjj869849885/dsh-mold`。要锁版本就在末尾加 `#` 和 tag / 分支 / commit：
 
    ```
-   https://github.com/baihui3311/dsh-mold.git#v0.2.23
+   https://github.com/zjj869849885/dsh-mold.git#v0.2.23
    ```
 
 2. 确认。宿主对 git 地址**不做包内容预检**，直接把整个仓库交给 pnpm；pnpm 读的是**仓库根的 `package.json`**——这正是本仓摊平成「根即插件包」的原因。
@@ -114,7 +107,7 @@ dsh plugin --profile web add dsh-plugin-m10-mold-personal
 本仓为公开仓库，正常无需额外 GitHub 凭据。若安装失败，先验证网络与仓库可达：
 
 ```powershell
-git ls-remote https://github.com/baihui3311/dsh-mold.git
+git ls-remote https://github.com/zjj869849885/dsh-mold.git
 ```
 
 ## 方式 C：插件页填本地路径
@@ -188,7 +181,7 @@ D:/dsh-plugins/dsh-mold
 1. **取包**（二选一）
 
    ```powershell
-   git clone https://github.com/baihui3311/dsh-mold.git
+   git clone https://github.com/zjj869849885/dsh-mold.git
    ```
 
    或者直接发压缩包：把仓库根目录（摊平后就是插件包本体）打 zip 传过去解压（包体零依赖，离线传输完全可行）。

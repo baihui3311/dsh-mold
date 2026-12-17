@@ -44,14 +44,14 @@ async function hotReloadSelf() {
   } catch (e) { return { ok: false, why: 'err:' + String((e && e.message) || e) } }
 }
 // 自动更新（2026-11-22）：发布仓 raw package.json 为权威最新版；进程级 10 分钟缓存，失败不缓存。
-const UPDATE_REPO_URL = 'https://github.com/baihui3311/dsh-mold.git'
+const UPDATE_REPO_URL = 'https://github.com/zjj869849885/m10-mold-personal.git'
 // 国内网络对 raw.githubusercontent 不通很常见（本机 2026-11-22 实测超时），按候选顺序降级探测并记住通的那条。
 // v0.2.3 顺序修正：jsdelivr 分支名 @master 有边缘缓存 TTL 会返回旧版本（实测 GitHub 抖动期把「最新版本」
 // 钉在旧缓存上），故降级链只排权威新鲜源（api.github、raw.githubusercontent），@master 仅垫底兜网络不通。
 const UPDATE_RAW_URLS = [
-  'https://api.github.com/repos/baihui3311/dsh-mold/contents/package.json',
-  'https://raw.githubusercontent.com/baihui3311/dsh-mold/master/package.json',
-  'https://cdn.jsdelivr.net/gh/baihui3311/dsh-mold@master/package.json',
+  'https://api.github.com/repos/zjj869849885/m10-mold-personal/contents/package.json',
+  'https://raw.githubusercontent.com/zjj869849885/m10-mold-personal/master/package.json',
+  'https://cdn.jsdelivr.net/gh/zjj869849885/m10-mold-personal@master/package.json',
 ]
 let updateGoodUrl = null
 const API_GITHUB_PKG_URL = UPDATE_RAW_URLS[0]
@@ -79,7 +79,7 @@ async function fetchLatestPkgVersion() {
   }
   throw lastErr || new Error('all update urls failed')
 }
-const UPDATE_OWNER_REPO = 'baihui3311/dsh-mold'
+const UPDATE_OWNER_REPO = 'zjj869849885/m10-mold-personal'
 const UPDATE_META = new Set(['.gitignore', '.gitattributes'])
 /** 解析发布仓 master 最新 commit SHA：api.github 权威（内容随 SHA 不可变，杜绝 jsdelivr @master 边缘缓存返回旧文件）。 */
 async function resolveRemoteSha() {
