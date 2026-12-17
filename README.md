@@ -1,6 +1,6 @@
 # AI模具管理（DeepSeek Harness 插件）
 
-[![Version](https://img.shields.io/badge/version-v0.2.23-blue)](https://github.com/zjj869849885/dsh-mold/tree/v0.2.23)
+[![Version](https://img.shields.io/badge/version-v0.2.24-blue)](https://github.com/zjj869849885/dsh-mold/tree/v0.2.24)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D22.13-339933)](https://nodejs.org/)
 
 > 面向个人与小型团队的本地模具管理工具。数据存储在本机 SQLite，无需 SQL Server、无需外部网关，断网也能使用。
@@ -14,7 +14,7 @@
 在 Harness「插件」→「添加插件」中填写：
 
 ```text
-https://github.com/zjj869849885/dsh-mold.git#v0.2.23
+https://github.com/zjj869849885/dsh-mold.git#v0.2.24
 ```
 
 > 这是当前 GitHub 版本的固定安装地址。更多安装方式见[下文](#安装方式怎么选)。
@@ -97,7 +97,7 @@ dsh plugin --profile web add dsh-plugin-m10-mold-personal
    等价写法：`github:zjj869849885/dsh-mold`。要锁版本就在末尾加 `#` 和 tag / 分支 / commit：
 
    ```
-   https://github.com/zjj869849885/dsh-mold.git#v0.2.23
+   https://github.com/zjj869849885/dsh-mold.git#v0.2.24
    ```
 
 2. 确认。宿主对 git 地址**不做包内容预检**，直接把整个仓库交给 pnpm；pnpm 读的是**仓库根的 `package.json`**——这正是本仓摊平成「根即插件包」的原因。
