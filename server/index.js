@@ -623,7 +623,7 @@ function buildStandaloneHtml() {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-  <title>AI模具管理</title>
+  <title>M10 AI模具管理</title>
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   <style>
     html, body, #m10-standalone-root {
@@ -1464,7 +1464,7 @@ export function createRoutes(adapter, prefix = '/m10-mold-personal/api', operato
   }
 
   // 推广位本地路由（设计稿-个人版推广位方案；零外部请求，素材只认包内白名单，kill switch 见 creatives.json globalEnabled）
-  registerPromoRoutes(routes, adapter, prefix, { hostLanIp, version: readPkgVersion(), moduleKey: 'mold' })
+  registerPromoRoutes(routes, adapter, prefix)
   // 个人版模块内 AI 助手本地数据分析路由（只读 SQLite，断网可用）
   registerAiRoutes(routes, adapter, prefix)
 
