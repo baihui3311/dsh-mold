@@ -1,6 +1,6 @@
 # AI模具管理（DeepSeek Harness 插件）
 
-[![Version](https://img.shields.io/badge/version-v0.2.24-blue)](https://github.com/zjj869849885/dsh-mold/tree/v0.2.24)
+[![Version](https://img.shields.io/badge/version-v0.2.25-blue)](https://github.com/baihui3311/dsh-mold/tree/v0.2.25)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D22.13-339933)](https://nodejs.org/)
 
 > 面向个人与小型团队的本地模具管理工具。数据存储在本机 SQLite，无需 SQL Server、无需外部网关，断网也能使用。
@@ -14,7 +14,7 @@
 在 Harness「插件」→「添加插件」中填写：
 
 ```text
-https://github.com/zjj869849885/dsh-mold.git#v0.2.24
+https://github.com/baihui3311/dsh-mold.git#v0.2.25
 ```
 
 > 这是当前 GitHub 版本的固定安装地址。更多安装方式见[下文](#安装方式怎么选)。
@@ -91,13 +91,13 @@ dsh plugin --profile web add dsh-plugin-m10-mold-personal
 1. 打开 Harness →「插件」→「添加插件」，安装源填：
 
    ```
-   https://github.com/zjj869849885/dsh-mold.git
+   https://github.com/baihui3311/dsh-mold.git
    ```
 
-   等价写法：`github:zjj869849885/dsh-mold`。要锁版本就在末尾加 `#` 和 tag / 分支 / commit：
+   等价写法：`github:baihui3311/dsh-mold`。要锁版本就在末尾加 `#` 和 tag / 分支 / commit：
 
    ```
-   https://github.com/zjj869849885/dsh-mold.git#v0.2.24
+   https://github.com/baihui3311/dsh-mold.git#v0.2.25
    ```
 
 2. 确认。宿主对 git 地址**不做包内容预检**，直接把整个仓库交给 pnpm；pnpm 读的是**仓库根的 `package.json`**——这正是本仓摊平成「根即插件包」的原因。
@@ -107,7 +107,7 @@ dsh plugin --profile web add dsh-plugin-m10-mold-personal
 本仓为公开仓库，正常无需额外 GitHub 凭据。若安装失败，先验证网络与仓库可达：
 
 ```powershell
-git ls-remote https://github.com/zjj869849885/dsh-mold.git
+git ls-remote https://github.com/baihui3311/dsh-mold.git
 ```
 
 ## 方式 C：插件页填本地路径
@@ -181,7 +181,7 @@ D:/dsh-plugins/dsh-mold
 1. **取包**（二选一）
 
    ```powershell
-   git clone https://github.com/zjj869849885/dsh-mold.git
+   git clone https://github.com/baihui3311/dsh-mold.git
    ```
 
    或者直接发压缩包：把仓库根目录（摊平后就是插件包本体）打 zip 传过去解压（包体零依赖，离线传输完全可行）。

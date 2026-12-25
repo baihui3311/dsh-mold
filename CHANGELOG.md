@@ -2,6 +2,15 @@
 
 版本权威 = git tag + 本文件 + package.json 三者同步；更早版本见 git tag（v0.2.0 ~ v0.2.12）。
 
+## v0.2.25（2026-12-25）
+
+### 新增
+- **模型连接测试后端代理**：新增 `POST /ai-test`（`server/sqlite/personal.ai.js` 的 `testAiConnection`），前端 AI 助手「测试」按钮改走后端代理，解决智谱 open.bigmodel.cn 等平台因浏览器 CORS 限制导致「测试」报 Failed to fetch 的问题。
+- **停用/启用模型一键开关**：AI 助手配置栏新增「停用模型 / 启用模型」按钮，保留已配置模型的同时可快速切回本地离线分析。
+
+### 修正
+- **发布仓地址归一**：`package.json` repository、README 安装地址与自动更新源（update-check 5 处）全部指向 `baihui3311/dsh-mold`，清除迁移前旧仓引用残影。
+
 ## v0.2.23（2026-12-17）
 ### 新增
 
